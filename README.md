@@ -4,7 +4,8 @@ Ett Lovelace-kort för Home Assistant som visar en lista med **rum** i stället 
 
 - Varje rad ser ut som ett tile-kort: ikon, rumsnamn och `20,2 °C · 40 %` (temperatur och fuktighet visas bara om de finns).
 - Brytaren till höger (samma `ha-switch` som i entitetskortet) tänder/släcker **alla lampor i rummet**.
-- Tryck var som helst annars på raden så öppnas detaljvyn (more-info) för rummets ljusgrupp, med ljusstyrka, färg och de enskilda lamporna.
+- Tryck var som helst annars på raden så öppnas en detaljvy för rummet: stor ljusstyrkereglage, av/på, färger och varje lampa med eget reglage. Har rummet en ljusgrupp används Home Assistants egen vy för gruppen.
+- Visuell redigerare: lägg till, sortera och ta bort rum, välj område, lampor och sensorer direkt i gränssnittet.
 - Ikonen får lampans färg när något är tänt.
 - Valfri brytare i rubriken som styr alla rum på en gång.
 
@@ -17,6 +18,19 @@ Ett Lovelace-kort för Home Assistant som visar en lista med **rum** i stället 
 Manuellt: kopiera `dist/room-lights-card.js` till `config/www/` och lägg till `/local/room-lights-card.js` som resurs (typ *JavaScript-modul*).
 
 ## Konfiguration
+
+### Visuellt
+
+Lägg till kortet via *Lägg till kort → Room Lights Card*. I redigeraren kan du:
+
+- trycka **Lägg till alla områden med lampor** för att få med alla rum på en gång,
+- trycka **Lägg till rum** och välja område, namn, ikon och **flera lampor**,
+- flytta rum upp och ned eller ta bort dem,
+- välja eller dölja temperatur- och fuktsensor per rum.
+
+Utan valda rum visas alla områden som har lampor automatiskt.
+
+### YAML
 
 ### Helt automatiskt
 
@@ -41,6 +55,10 @@ rooms:
   - name: Gästrum                  # utan område
     entity: light.taklampa_gastrum
     temperature: sensor.gastrum_temperatur
+  - area: kok
+    lights:                       # flera lampor
+      - light.taklampa_kok
+      - light.bankbelysning
 ```
 
 ### Alternativ för kortet
@@ -50,6 +68,7 @@ rooms:
 | `title` | – | Rubrik |
 | `show_header_toggle` | `true` | Brytare i rubriken för alla rum |
 | `show_lights_count` | `false` | Lägger till t.ex. `2/3 på` på raden |
+| `detail_view` | `auto` | `auto`, `card` (alltid kortets vy) eller `more-info` (alltid HA:s vy) |
 | `exclude_areas` | `[]` | Områden (ID eller namn) som ska hoppas över i automatiskt läge |
 | `rooms` | alla områden | Lista med rum (se nedan) |
 
@@ -67,13 +86,13 @@ rooms:
 
 Ett rum kan också skrivas kort som bara område-ID: `- kontor`.
 
-## Detaljvyn (tips)
+## Detaljvyn
 
-Detaljvyn med ljusstyrka, färger och de enskilda lamporna längst ned är Home Assistants egen vy för en **ljusgrupp**. Skapa därför en grupp per rum:
+Med `detail_view: auto` gäller:
 
-*Inställningar → Enheter och tjänster → Hjälpare → Skapa hjälpare → Grupp → Ljusgrupp*, och lägg gruppen i rätt område.
-
-Kortet väljer automatiskt ljusgruppen i området för detaljvyn. Finns ingen grupp öppnas den första lampan. Har rummet bara en lampa öppnas den lampan.
+- **Rummet har en ljusgrupp** (i området eller vald som `entity`): Home Assistants egen detaljvy för gruppen öppnas.
+- **Flera lampor utan grupp**: kortets egen detaljvy öppnas, med ett stort reglage för hela rummet, av/på, färgval och alla lampor med var sitt reglage. Tryck på en lampas namn för att öppna just den lampan.
+- **En lampa**: lampans egen detaljvy öppnas.
 
 Sensorer som du har valt som rumstemperatur/-fuktighet under områdets inställningar (HA 2025.x) har företräde framför den första hittade sensorn.
 
