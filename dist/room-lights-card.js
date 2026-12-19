@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "2.0.0";
+const RLC_VERSION = "2.1.0";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 
@@ -277,7 +277,7 @@ class RoomLightsCard extends HTMLElement {
             <div class="title">${esc(cfg.title || "")}</div>
             ${
               cfg.show_header_toggle && vm.length > 1
-                ? `<div class="switch" data-all="1"><ha-switch></ha-switch></div>`
+                ? `<div class="toggle" data-all="1"><ha-entity-toggle></ha-entity-toggle></div>`
                 : ""
             }
           </div>`
@@ -302,36 +302,25 @@ class RoomLightsCard extends HTMLElement {
       <style>${CARD_STYLES}</style>
       <ha-card>
         ${header}
-        <div class="rows ${header ? "" : "no-title"}">${
+        <div class="rows ${header ? "" : "no-title"} ${cfg.icon_background ? "bg" : ""}">${
           rows || `<div class="empty">Inga rum med lampor hittades</div>`
         }</div>
       </ha-card>`;
-
-    // Rubrikens brytare (samma som entitetskortets)
-    const head = this.shadowRoot.querySelector(".switch[data-all]");
-    if (head) {
-      const sw = head.querySelector("ha-switch");
-      sw.checked = anyOn;
-      sw.disabled = allDisabled;
-      head.addEventListener("click", (ev) => ev.stopPropagation());
-      sw.addEventListener("change", (ev) => {
-        ev.stopPropagation();
-        this._call(
-          ev.target.checked ? "turn_on" : "turn_off",
-          this._rooms.flatMap((r) => r.lights)
-        );
-      });
-    }
 
     // Radernas brytare: Home Assistants egen ha-entity-toggle, så att de
     // ser exakt ut som i entitetskortet. Den får ett "rum" som entitet och
     // en hass vars callService styr alla rummets lampor.
     this.shadowRoot.querySelectorAll(".toggle").forEach((wrap) => {
+      const isAll = !!wrap.dataset.all;
       const idx = Number(wrap.dataset.idx);
       const t = wrap.querySelector("ha-entity-toggle");
       wrap.addEventListener("click", (ev) => ev.stopPropagation());
-      t.hass = this._toggleHass(idx);
-      t.stateObj = this._roomStateObj(idx, vm[idx]);
+      t.hass = this._toggleHass(() =>
+        isAll ? this._rooms.flatMap((r) => r.lights) : this._rooms[idx].lights
+      );
+      t.stateObj = isAll
+        ? this._roomStateObj("all", { name: cfg.title || "Alla", on: anyOn, disabled: allDisabled })
+        : this._roomStateObj(idx, vm[idx]);
     });
 
     this.shadowRoot.querySelectorAll(".row").forEach((row) => {
@@ -357,17 +346,18 @@ class RoomLightsCard extends HTMLElement {
     };
   }
 
-  _toggleHass(idx) {
+  _toggleHass(getLights) {
     return {
       ...this._hass,
       callService: (domain, service) => {
+        const lights = getLights();
         const s =
           service === "toggle"
-            ? this._rooms[idx].lights.some((l) => this._hass.states[l]?.state === "on")
+            ? lights.some((l) => this._hass.states[l]?.state === "on")
               ? "turn_off"
               : "turn_on"
             : service;
-        return this._call(s, this._rooms[idx].lights);
+        return this._call(s, lights);
       },
     };
   }
@@ -418,6 +408,15 @@ const CARD_STYLES = `
     transition: color 180ms;
   }
   .row.on .icon { color: var(--rlc-color); }
+  .bg .icon {
+    width: 36px; height: 36px; margin: 2px; border-radius: 50%;
+    background: color-mix(in srgb, var(--state-icon-color, #44739e) 15%, transparent);
+    transition: color 180ms, background-color 180ms;
+  }
+  .bg .row.on .icon {
+    background: color-mix(in srgb, var(--rlc-color) 20%, transparent);
+  }
+  .bg .info { padding-left: 18px; }
   .icon ha-icon { --mdc-icon-size: 24px; }
   .info {
     flex: 1; min-width: 0; padding-left: 16px;
@@ -432,8 +431,7 @@ const CARD_STYLES = `
     font-size: 12px; line-height: 16px; color: var(--secondary-text-color);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .switch, .toggle { flex: none; display: flex; align-items: center; }
-  .switch ha-switch { padding: 13px 5px; margin: -4px -8px; }
+  .toggle { flex: none; display: flex; align-items: center; }
   .empty { padding: 8px 4px; color: var(--secondary-text-color); }
 `;
 
@@ -445,6 +443,7 @@ const LABELS = {
   show_header_toggle: "Brytare för alla rum i rubriken",
   show_lights_count: "Visa antal tända lampor (t.ex. 2/3 på)",
   use_area_icon: "Använd områdenas ikoner i stället för lampikonen",
+  icon_background: "Rund bakgrund bakom ikonerna",
   area: "Område",
   name: "Namn (valfritt)",
   icon: "Ikon (valfri, ersätter kortets val)",
@@ -467,6 +466,7 @@ const MAIN_SCHEMA = [
   { name: "show_header_toggle", selector: { boolean: {} } },
   { name: "show_lights_count", selector: { boolean: {} } },
   { name: "use_area_icon", selector: { boolean: {} } },
+  { name: "icon_background", selector: { boolean: {} } },
 ];
 
 const ROOM_SCHEMA = [
@@ -626,10 +626,11 @@ class RoomLightsCardEditor extends HTMLElement {
           show_header_toggle: true,
           show_lights_count: false,
           use_area_icon: false,
+          icon_background: false,
           ...this._config,
         },
         (v) => {
-          for (const k of ["title", "show_header_toggle", "show_lights_count", "use_area_icon"]) {
+          for (const k of ["title", "show_header_toggle", "show_lights_count", "use_area_icon", "icon_background"]) {
             if (v[k] === undefined || v[k] === "") delete this._config[k];
             else this._config[k] = v[k];
           }

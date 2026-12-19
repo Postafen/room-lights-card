@@ -66,6 +66,7 @@ rooms:
 | `title` | – | Rubrik |
 | `show_header_toggle` | `true` | Brytare i rubriken för alla rum |
 | `use_area_icon` | `false` | Visa områdenas ikoner i stället för lampikonen |
+| `icon_background` | `false` | Rund färgad bakgrund bakom ikonerna |
 | `show_lights_count` | `false` | Lägger till t.ex. `2/3 på` på raden |
 | `exclude_areas` | `[]` | Områden (ID eller namn) som ska hoppas över i automatiskt läge |
 | `rooms` | alla områden | Lista med rum (se nedan) |
