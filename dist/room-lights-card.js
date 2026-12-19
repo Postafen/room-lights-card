@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "2.1.1";
+const RLC_VERSION = "2.1.2";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 
@@ -354,7 +354,12 @@ class RoomLightsCard extends HTMLElement {
 
     this.shadowRoot.querySelectorAll(".row").forEach((row) => {
       const open = () => this._openDetail(Number(row.dataset.idx));
-      row.addEventListener("click", open);
+      row.addEventListener("click", (ev) => {
+        // Tryck/klick (inte tangentbord): släpp fokus så att ingen fokusram
+        // visas när detaljvyn stängs och fokus återställs (t.ex. på iOS).
+        if (ev.detail > 0 || ev.pointerType) row.blur();
+        open();
+      });
       row.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") {
           ev.preventDefault();
