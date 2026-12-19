@@ -1,5 +1,7 @@
 # Room Lights Card
 
+![Exempel](example.png)
+
 Ett Lovelace-kort för Home Assistant som visar en lista med **rum** i stället för enskilda lampor.
 
 - Varje rad ser ut som en rad i entitetskortet: ikon, rumsnamn och `20,2 °C · 40 %` (temperatur och fuktighet visas bara om de finns).
