@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "1.2.0";
+const RLC_VERSION = "1.2.1";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
@@ -449,7 +449,7 @@ class RoomLightsCard extends HTMLElement {
 
 const CARD_STYLES = `
   :host { display: block; }
-  ha-card { padding: 0 0 12px; }
+  ha-card { padding: 0 0 16px; }
   .header {
     display: flex; align-items: center; justify-content: space-between;
     padding: 16px 16px 8px 16px; min-height: 24px;
@@ -460,13 +460,12 @@ const CARD_STYLES = `
     color: var(--ha-card-header-color, var(--primary-text-color));
     line-height: 1.3;
   }
-  .rows { display: flex; flex-direction: column; gap: 8px; padding: 0 12px; }
-  .rows.no-title { padding-top: 12px; }
+  .rows { display: flex; flex-direction: column; gap: 8px; padding: 0 16px; }
+  .rows.no-title { padding-top: 16px; }
   .row {
-    display: flex; align-items: center; gap: 10px; padding: 10px;
-    border-radius: var(--ha-card-border-radius, 12px);
-    border: 1px solid var(--divider-color, rgba(255,255,255,0.12));
-    background: var(--ha-card-background, var(--card-background-color));
+    display: flex; align-items: center; gap: 12px;
+    min-height: 40px; margin: 0 -8px; padding: 0 8px;
+    border-radius: 8px;
     cursor: pointer; outline: none;
     transition: background-color 180ms ease-in-out;
     -webkit-tap-highlight-color: transparent;
@@ -475,7 +474,7 @@ const CARD_STYLES = `
   .row:focus-visible { box-shadow: 0 0 0 2px var(--primary-color); }
   .icon {
     --rlc-off: var(--state-light-inactive-color, var(--state-inactive-color, #6f6f6f));
-    flex: none; width: 36px; height: 36px; border-radius: 50%;
+    flex: none; width: 36px; height: 36px; margin: 2px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
     color: var(--rlc-off);
     background: color-mix(in srgb, var(--rlc-off) 20%, transparent);
