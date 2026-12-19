@@ -24,7 +24,7 @@ Manuellt: kopiera `dist/room-lights-card.js` till `config/www/` och lägg till `
 Lägg till kortet via *Lägg till kort → Room Lights Card*. I redigeraren kan du:
 
 - trycka **Lägg till alla områden med lampor** för att få med alla rum på en gång,
-- trycka **Lägg till rum** och välja område, namn, ikon och **flera lampor**,
+- trycka **Lägg till rum** och välja ett område: lampor, ljusgrupp, temperatur- och fuktsensor fylls då i automatiskt och kan ändras,
 - flytta rum upp och ned eller ta bort dem,
 - välja eller dölja temperatur- och fuktsensor per rum.
 
@@ -67,6 +67,7 @@ rooms:
 |---|---|---|
 | `title` | – | Rubrik |
 | `show_header_toggle` | `true` | Brytare i rubriken för alla rum |
+| `use_area_icon` | `false` | Visa områdenas ikoner i stället för lampikonen |
 | `show_lights_count` | `false` | Lägger till t.ex. `2/3 på` på raden |
 | `detail_view` | `auto` | `auto`, `card` (alltid kortets vy) eller `more-info` (alltid HA:s vy) |
 | `exclude_areas` | `[]` | Områden (ID eller namn) som ska hoppas över i automatiskt läge |
@@ -93,6 +94,8 @@ Med `detail_view: auto` gäller:
 - **Rummet har en ljusgrupp** (i området eller vald som `entity`): Home Assistants egen detaljvy för gruppen öppnas.
 - **Flera lampor utan grupp**: kortets egen detaljvy öppnas, med ett stort reglage för hela rummet, av/på, färgval och alla lampor med var sitt reglage. Tryck på en lampas namn för att öppna just den lampan.
 - **En lampa**: lampans egen detaljvy öppnas.
+
+Har ett område flera sensorer väljs den första som har ett värde, så en otillgänglig sensor hoppas över. Temperatursensorer känns igen på enhetsklass eller på enheten °C/°F. Dolda sensorer och diagnostiksensorer räknas inte med.
 
 Sensorer som du har valt som rumstemperatur/-fuktighet under områdets inställningar (HA 2025.x) har företräde framför den första hittade sensorn.
 

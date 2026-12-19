@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "1.1.1";
+const RLC_VERSION = "1.2.0";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
@@ -66,8 +66,11 @@ function indexAreas(hass) {
     const a = (byArea[area] ||= { lights: [], temp: [], hum: [] });
     if (domain === "light") a.lights.push(eid);
     else {
-      const dc = hass.states[eid].attributes?.device_class;
-      if (dc === "temperature") a.temp.push(eid);
+      const attrs = hass.states[eid].attributes || {};
+      const dc = attrs.device_class;
+      const unit = attrs.unit_of_measurement;
+      if (dc === "temperature" || (!dc && ["°C", "°F"].includes(unit)))
+        a.temp.push(eid);
       else if (dc === "humidity") a.hum.push(eid);
     }
   }
@@ -84,6 +87,33 @@ function areasWithLights(hass, exclude = []) {
         !exclude.includes(a.name)
     )
     .sort((a, b) => a.name.localeCompare(b.name, hass.locale?.language));
+}
+
+// Första sensorn som har ett värde, annars den första i listan
+function firstAvailable(hass, list) {
+  return (
+    list.find((e) => {
+      const st = hass.states[e];
+      return st && !UNAVAILABLE.includes(st.state) && !isNaN(parseFloat(st.state));
+    }) || list[0]
+  );
+}
+
+function detectArea(hass, areaId) {
+  const info = indexAreas(hass)[areaId] || { lights: [], temp: [], hum: [] };
+  const areaReg = hass.areas?.[areaId];
+  const okState = (e) => e && hass.states[e];
+  const group = info.lights.find((l) => isGroup(hass.states[l]));
+  return {
+    lights: info.lights.filter((l) => !isGroup(hass.states[l])),
+    entity: group,
+    temperature: okState(areaReg?.temperature_entity_id)
+      ? areaReg.temperature_entity_id
+      : firstAvailable(hass, info.temp),
+    humidity: okState(areaReg?.humidity_entity_id)
+      ? areaReg.humidity_entity_id
+      : firstAvailable(hass, info.hum),
+  };
 }
 
 function resolveRooms(hass, cfg) {
@@ -129,7 +159,7 @@ function resolveRooms(hass, cfg) {
       if (explicit) return explicit;
       if (areaReg?.[areaField] && hass.states[areaReg[areaField]])
         return areaReg[areaField];
-      return list[0];
+      return firstAvailable(hass, list);
     };
 
     return {
@@ -140,7 +170,10 @@ function resolveRooms(hass, cfg) {
         rc.area ||
         entity ||
         "?",
-      icon: rc.icon || "mdi:lightbulb",
+      icon:
+        rc.icon ||
+        (cfg.use_area_icon && areaReg?.icon) ||
+        "mdi:lightbulb",
       entity,
       entityIsGroup: isGroup(hass.states[entity]),
       lights: [...all],
@@ -829,10 +862,11 @@ const LABELS = {
   title: "Rubrik",
   show_header_toggle: "Brytare för alla rum i rubriken",
   show_lights_count: "Visa antal tända lampor (t.ex. 2/3 på)",
+  use_area_icon: "Använd områdenas ikoner i stället för lampikonen",
   detail_view: "Detaljvy vid tryck",
   area: "Område",
   name: "Namn (valfritt)",
-  icon: "Ikon",
+  icon: "Ikon (valfri, ersätter kortets val)",
   lights: "Lampor",
   entity: "Ljusgrupp för detaljvyn (valfritt)",
   temperature: "Temperatursensor",
@@ -843,11 +877,11 @@ const LABELS = {
 
 const HELPERS = {
   lights:
-    "Lämna tomt för att använda alla lampor i området. Välj flera för att styra dem tillsammans.",
+    "Fylls i automatiskt när du väljer område. Töm fältet för att alltid följa områdets lampor.",
   entity:
     "Om du väljer en ljusgrupp öppnas Home Assistants egen detaljvy för den.",
-  temperature: "Tomt = hittas automatiskt i området.",
-  humidity: "Tomt = hittas automatiskt i området.",
+  temperature: "Fylls i automatiskt när du väljer område.",
+  humidity: "Fylls i automatiskt när du väljer område.",
   detail_view:
     "Automatiskt: ljusgruppens vy om det finns en, annars kortets egen vy med alla lampor.",
 };
@@ -856,6 +890,7 @@ const MAIN_SCHEMA = [
   { name: "title", selector: { text: {} } },
   { name: "show_header_toggle", selector: { boolean: {} } },
   { name: "show_lights_count", selector: { boolean: {} } },
+  { name: "use_area_icon", selector: { boolean: {} } },
   {
     name: "detail_view",
     selector: {
@@ -1027,11 +1062,12 @@ class RoomLightsCardEditor extends HTMLElement {
         {
           show_header_toggle: true,
           show_lights_count: false,
+          use_area_icon: false,
           detail_view: "auto",
           ...this._config,
         },
         (v) => {
-          for (const k of ["title", "show_header_toggle", "show_lights_count", "detail_view"]) {
+          for (const k of ["title", "show_header_toggle", "show_lights_count", "use_area_icon", "detail_view"]) {
             if (v[k] === undefined || v[k] === "") delete this._config[k];
             else this._config[k] = v[k];
           }
@@ -1043,15 +1079,22 @@ class RoomLightsCardEditor extends HTMLElement {
     sr.querySelectorAll(".room").forEach((el) => {
       const i = Number(el.dataset.i);
       if (this._expanded.has(i)) {
-        el.querySelector(".room-body").appendChild(
-          this._makeForm(ROOM_SCHEMA, this._roomData(rooms[i]), (v) => {
+        const form = this._makeForm(ROOM_SCHEMA, this._roomData(rooms[i]), (v) => {
+            const prevArea = this._config.rooms[i]?.area;
+            if (v.area && v.area !== prevArea) {
+              const found = detectArea(this._hass, v.area);
+              v = { ...v, lights: found.lights, entity: found.entity };
+              if (!v.hide_temperature) v.temperature = found.temperature;
+              if (!v.hide_humidity) v.humidity = found.humidity;
+            }
             this._config.rooms[i] = this._roomFromForm(v);
+            form.data = this._roomData(this._config.rooms[i]);
             el.querySelector(".room-label").textContent = this._roomLabel(
               this._config.rooms[i]
             );
             this._emit();
-          })
-        );
+          });
+        el.querySelector(".room-body").appendChild(form);
       }
       el.querySelectorAll("[data-act]").forEach((b) =>
         b.addEventListener("click", () => this._roomAction(b.dataset.act, i))
