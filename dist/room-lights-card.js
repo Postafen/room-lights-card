@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "1.1.0";
+const RLC_VERSION = "1.1.1";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 const COLOR_MODES = ["hs", "rgb", "rgbw", "rgbww", "xy"];
@@ -915,7 +915,8 @@ class RoomLightsCardEditor extends HTMLElement {
   }
 
   _emit() {
-    const cfg = { ...this._config };
+    // Skicka en djup kopia: Home Assistant fryser objektet den får
+    const cfg = JSON.parse(JSON.stringify(this._config));
     if (!cfg.rooms.length) delete cfg.rooms;
     this._json = JSON.stringify(cfg);
     fireEvent(this, "config-changed", { config: cfg });
