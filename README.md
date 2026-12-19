@@ -2,9 +2,9 @@
 
 Ett Lovelace-kort för Home Assistant som visar en lista med **rum** i stället för enskilda lampor.
 
-- Varje rad ser ut som ett tile-kort: ikon, rumsnamn och `20,2 °C · 40 %` (temperatur och fuktighet visas bara om de finns).
-- Brytaren till höger (samma `ha-switch` som i entitetskortet) tänder/släcker **alla lampor i rummet**.
-- Tryck var som helst annars på raden så öppnas en detaljvy för rummet: stor ljusstyrkereglage, av/på, färger och varje lampa med eget reglage. Har rummet en ljusgrupp används Home Assistants egen vy för gruppen.
+- Varje rad ser ut som en rad i entitetskortet: ikon, rumsnamn och `20,2 °C · 40 %` (temperatur och fuktighet visas bara om de finns).
+- Brytaren till höger är samma som i entitetskortet och styr rummets lampa eller ljusgrupp.
+- Tryck var som helst annars på raden så öppnas Home Assistants egen detaljvy för lampan eller ljusgruppen.
 - Visuell redigerare: lägg till, sortera och ta bort rum, välj område, lampor och sensorer direkt i gränssnittet.
 - Ikonen får lampans färg när något är tänt.
 - Valfri brytare i rubriken som styr alla rum på en gång.
@@ -24,7 +24,7 @@ Manuellt: kopiera `dist/room-lights-card.js` till `config/www/` och lägg till `
 Lägg till kortet via *Lägg till kort → Room Lights Card*. I redigeraren kan du:
 
 - trycka **Lägg till alla områden med lampor** för att få med alla rum på en gång,
-- trycka **Lägg till rum** och välja ett område: lampor, ljusgrupp, temperatur- och fuktsensor fylls då i automatiskt och kan ändras,
+- trycka **Lägg till rum** och välja ett område: ljusgrupp (eller rummets enda lampa), temperatur- och fuktsensor fylls då i automatiskt och kan ändras,
 - flytta rum upp och ned eller ta bort dem,
 - välja eller dölja temperatur- och fuktsensor per rum.
 
@@ -56,9 +56,7 @@ rooms:
     entity: light.taklampa_gastrum
     temperature: sensor.gastrum_temperatur
   - area: kok
-    lights:                       # flera lampor
-      - light.taklampa_kok
-      - light.bankbelysning
+    entity: light.kok_alla        # en ljusgrupp
 ```
 
 ### Alternativ för kortet
@@ -69,7 +67,6 @@ rooms:
 | `show_header_toggle` | `true` | Brytare i rubriken för alla rum |
 | `use_area_icon` | `false` | Visa områdenas ikoner i stället för lampikonen |
 | `show_lights_count` | `false` | Lägger till t.ex. `2/3 på` på raden |
-| `detail_view` | `auto` | `auto`, `card` (alltid kortets vy) eller `more-info` (alltid HA:s vy) |
 | `exclude_areas` | `[]` | Områden (ID eller namn) som ska hoppas över i automatiskt läge |
 | `rooms` | alla områden | Lista med rum (se nedan) |
 
@@ -80,20 +77,21 @@ rooms:
 | `area` | Område-ID. Lampor och sensorer hittas automatiskt. |
 | `name` | Visat namn (standard: områdets namn) |
 | `icon` | Ikon (standard `mdi:lightbulb`) |
-| `entity` | Entitet som öppnas vid tryck, normalt en ljusgrupp |
-| `lights` | Lista med lampor som brytaren styr (ersätter automatiken) |
+| `entity` | Lampan eller ljusgruppen som brytaren och detaljvyn styr. Tomt = områdets ljusgrupp, annars dess första lampa. |
 | `temperature` | Temperatursensor, eller `false` för att dölja |
 | `humidity` | Fuktsensor, eller `false` för att dölja |
 
 Ett rum kan också skrivas kort som bara område-ID: `- kontor`.
 
-## Detaljvyn
+## Flera lampor i ett rum
 
-Med `detail_view: auto` gäller:
+Varje rum styr en entitet. Har rummet flera lampor, skapa en **ljusgrupp**:
 
-- **Rummet har en ljusgrupp** (i området eller vald som `entity`): Home Assistants egen detaljvy för gruppen öppnas.
-- **Flera lampor utan grupp**: kortets egen detaljvy öppnas, med ett stort reglage för hela rummet, av/på, färgval och alla lampor med var sitt reglage. Tryck på en lampas namn för att öppna just den lampan.
-- **En lampa**: lampans egen detaljvy öppnas.
+*Inställningar → Enheter och tjänster → Hjälpare → Skapa hjälpare → Grupp → Ljusgrupp*, och lägg gruppen i rätt område.
+
+Kortet väljer då gruppen automatiskt, och detaljvyn visar ljusstyrka, färg och alla lampor i gruppen. Redigeraren varnar om ett område har flera lampor men ingen grupp.
+
+## Sensorer
 
 Har ett område flera sensorer väljs den första som har ett värde, så en otillgänglig sensor hoppas över. Temperatursensorer känns igen på enhetsklass eller på enheten °C/°F. Dolda sensorer och diagnostiksensorer räknas inte med.
 
