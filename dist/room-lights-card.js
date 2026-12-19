@@ -3,7 +3,7 @@
  * och har en brytare som styr alla lampor i rummet.
  * https://github.com/Postafen/room-lights-card
  */
-const RLC_VERSION = "2.1.0";
+const RLC_VERSION = "2.1.1";
 
 const UNAVAILABLE = ["unavailable", "unknown"];
 
@@ -159,6 +159,37 @@ class RoomLightsCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._vmSig = null;
+    // Nyare Home Assistant: ha-entity-toggle hämtar sitt tjänste-API via
+    // Lit-context ("hassApi"). Vi svarar själva så att brytaren styr rummets
+    // lampor i stället för den låtsade entiteten.
+    this.shadowRoot.addEventListener("context-request", (ev) => {
+      if (ev.context !== "hassApi") return;
+      const wrap = ev.composedPath()[0]?.closest?.(".toggle");
+      if (!wrap) return;
+      ev.stopPropagation();
+      const api = {
+        ...this._realApi(),
+        callService: this._makeCallService(() => this._toggleLights(wrap)),
+      };
+      ev.callback(api, ev.subscribe ? () => {} : undefined);
+    });
+  }
+
+  _realApi() {
+    let api;
+    const e = new Event("context-request", { bubbles: true, composed: true });
+    e.context = "hassApi";
+    e.subscribe = false;
+    e.callback = (v) => (api = v);
+    this.dispatchEvent(e);
+    return api || {};
+  }
+
+  _toggleLights(wrap) {
+    if (!this._rooms) return [];
+    return wrap.dataset.all
+      ? this._rooms.flatMap((r) => r.lights)
+      : this._rooms[Number(wrap.dataset.idx)]?.lights || [];
   }
 
   static getStubConfig() {
@@ -315,9 +346,7 @@ class RoomLightsCard extends HTMLElement {
       const idx = Number(wrap.dataset.idx);
       const t = wrap.querySelector("ha-entity-toggle");
       wrap.addEventListener("click", (ev) => ev.stopPropagation());
-      t.hass = this._toggleHass(() =>
-        isAll ? this._rooms.flatMap((r) => r.lights) : this._rooms[idx].lights
-      );
+      t.hass = { ...this._hass, callService: this._makeCallService(() => this._toggleLights(wrap)) };
       t.stateObj = isAll
         ? this._roomStateObj("all", { name: cfg.title || "Alla", on: anyOn, disabled: allDisabled })
         : this._roomStateObj(idx, vm[idx]);
@@ -346,19 +375,16 @@ class RoomLightsCard extends HTMLElement {
     };
   }
 
-  _toggleHass(getLights) {
-    return {
-      ...this._hass,
-      callService: (domain, service) => {
-        const lights = getLights();
-        const s =
-          service === "toggle"
-            ? lights.some((l) => this._hass.states[l]?.state === "on")
-              ? "turn_off"
-              : "turn_on"
-            : service;
-        return this._call(s, lights);
-      },
+  _makeCallService(getLights) {
+    return (domain, service) => {
+      const lights = getLights();
+      const s =
+        service === "toggle"
+          ? lights.some((l) => this._hass.states[l]?.state === "on")
+            ? "turn_off"
+            : "turn_on"
+          : service;
+      return this._call(s, lights);
     };
   }
 
